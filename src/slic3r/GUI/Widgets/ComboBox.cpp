@@ -23,7 +23,6 @@ EVT_LEFT_DOWN(ComboBox::mouseDown)
 EVT_LEFT_DCLICK(ComboBox::mouseDown)
 //EVT_MOUSEWHEEL(ComboBox::mouseWheelMoved)
 EVT_KEY_DOWN(ComboBox::keyDown)
-EVT_CHAR(ComboBox::keyChar)
 
 // catch paint events
 END_EVENT_TABLE()
@@ -146,10 +145,12 @@ void ComboBox::SetSearchable(bool searchable)
     if (searchable == (search_drop != nullptr))
         return;
     if (!searchable) {
+        Unbind(wxEVT_CHAR, &ComboBox::keyChar, this);
         search_drop->Destroy();
         search_drop = nullptr;
         return;
     }
+    Bind(wxEVT_CHAR, &ComboBox::keyChar, this);
     search_drop = new SearchableDropDown(this, items);
     search_drop->Bind(wxEVT_COMBOBOX, [this](wxCommandEvent &e) { SelectAndNotify(e.GetInt()); });
     search_drop->Bind(EVT_DROPDOWN_ITEM_ACTION, [this](wxCommandEvent &e) {

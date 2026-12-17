@@ -87,9 +87,7 @@ void SearchableDropDown::Open(int selection, wxString const &query)
 
     // Row height as in DropDown: the tallest of text, check mark and item icons, plus padding.
     {
-        wxClientDC dc(this);
-        dc.SetFont(GetFont());
-        int content  = std::max(dc.GetCharHeight(), check_bitmap.GetBmpSize().y);
+        int content  = std::max(list->GetCharHeight(), check_bitmap.GetBmpSize().y);
         action_width = 0;
         for (auto const &item : items) {
             if (item.icon.IsOk())
@@ -104,7 +102,7 @@ void SearchableDropDown::Open(int selection, wxString const &query)
     }
 
     // The list keeps the height it opens with while the user types, so the popup does not
-    // jump around; fewer rows only if the screen has no room for them.
+    // jump around; fewer rows only if the screen has no room for them, but never fewer than two.
     wxWindow *owner   = GetParent();
     int       gap     = FromDIP(6);
     wxPoint   origin  = owner->ClientToScreen(wxPoint(0, -gap));
@@ -112,8 +110,8 @@ void SearchableDropDown::Open(int selection, wxString const &query)
     wxRect    display = wxDisplay(owner).GetClientArea();
     int       room    = std::max(display.GetBottom() - (origin.y + anchor.y), origin.y - display.GetTop()) - gap;
     int       chrome  = search->GetSize().y + 2 * FromDIP(6) + 1;
-    int       count   = std::clamp((int) items.size(), 1, MAX_VISIBLE_ROWS);
-    while (count > 1 && chrome + count * row_height > room)
+    int       count   = std::clamp((int) items.size(), 2, MAX_VISIBLE_ROWS);
+    while (count > 2 && chrome + count * row_height > room)
         --count;
 
     wxSize size(std::max(owner->GetSize().x, FromDIP(200)), chrome + count * row_height);
@@ -133,6 +131,13 @@ void SearchableDropDown::Open(int selection, wxString const &query)
 #else
     // Not passed to Popup(): there the focus handler would dismiss the popup on every typed key.
     PopupWindow::Popup();
+#endif
+#ifdef __WXOSX__
+    // Popups are shown without activating, so the keys would still go to the window under this one:
+    // the first one typed would land in the search field, the next ones in the dialog, and Escape
+    // would close the dialog. Raise() makes this popup the key window, which other popups must not
+    // do, so the search field gets the keys; the window under it gets them back when this one closes.
+    Raise();
 #endif
     search->GetTextCtrl()->SetFocus();
     search->GetTextCtrl()->SetInsertionPointEnd();
@@ -573,6 +578,8 @@ void SearchableDropDown::DrawMatchedText(
 
 void SearchableDropDown::OnListMotion(wxMouseEvent &evt)
 {
+    if (!IsShown())
+        return;
     int row = RowAt(evt.GetPosition());
     UpdateToolTip(row);
     if (row < 0 || row == active || !Pickable(rows[row]))
@@ -583,6 +590,8 @@ void SearchableDropDown::OnListMotion(wxMouseEvent &evt)
 
 void SearchableDropDown::OnListLeftUp(wxMouseEvent &evt)
 {
+    if (!IsShown()) // a stray click after the list closed (macOS)
+        return;
     int row = RowAt(evt.GetPosition());
     if (row < 0 || !Pickable(rows[row]))
         return;
@@ -603,6 +612,8 @@ void SearchableDropDown::OnListLeftUp(wxMouseEvent &evt)
 
 void SearchableDropDown::OnListWheel(wxMouseEvent &evt)
 {
+    if (!IsShown())
+        return;
     ScrollTo(offset + evt.GetWheelRotation());
     int row = RowAt(evt.GetPosition());
     UpdateToolTip(row);
