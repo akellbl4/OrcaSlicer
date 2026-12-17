@@ -169,6 +169,12 @@ void TextInput::SetIcon_1(const wxBitmap &icon) {
     Rescale();
 }
 
+void TextInput::SetIconSpacing(int gap)
+{
+    icon_spacing = gap;
+    messureSize();
+}
+
 void TextInput::SetLabelColor(StateColor const &color)
 {
     label_color = color;
@@ -225,7 +231,7 @@ void TextInput::DoSetSize(int x, int y, int width, int height, int sizeFlags)
     wxPoint textPos = {5, 0};
     if (this->icon.bmp().IsOk()) {
         wxSize szIcon = this->icon.GetBmpSize();
-        textPos.x += szIcon.x;
+        textPos.x += szIcon.x + icon_spacing;
     }
     if (this->icon_1.bmp().IsOk()) {
         wxSize szIcon = this->icon_1.GetBmpSize();

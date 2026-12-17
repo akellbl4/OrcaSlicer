@@ -17,12 +17,15 @@
 #define CB_NO_DROP_ICON DD_NO_CHECK_ICON
 #define CB_NO_TEXT DD_NO_TEXT
 
+class SearchableDropDown;
+
 class ComboBox : public wxWindowWithItems<TextInput, wxItemContainer>
 {
     typedef DropDown::Item Item;
     std::vector<Item>      items;
 
     DropDown               drop;
+    SearchableDropDown *   search_drop = nullptr; // ORCA: replaces drop's list when searchable
     bool     drop_down = false;
     bool     text_off = false;
     bool     is_replace_text_to_image = false;
@@ -46,6 +49,10 @@ public:
     // Note: item bitmaps are set via raw wxBitmap (not ScalableBitmap), so they won't
     // auto-rescale on DPI change. Caller should recreate items after DPI change.
     void SetKeepDropArrow(bool keep) { m_keep_drop_arrow = keep; }
+
+    // ORCA: Show a search field above the items that filters them as you type. Typing on the
+    // closed combo box opens it with that text. Only for wxCB_READONLY combo boxes.
+    void SetSearchable(bool searchable);
 
     virtual bool SetFont(wxFont const & font) override;
 
@@ -129,6 +136,8 @@ private:
     void mouseDown(wxMouseEvent &event);
     void mouseWheelMoved(wxMouseEvent &event);
     void keyDown(wxKeyEvent &event);
+    void keyChar(wxKeyEvent &event);
+    void showSearchDropDown(wxString const &query = {});
     void onMove(wxMoveEvent &event);
 
     DECLARE_EVENT_TABLE()

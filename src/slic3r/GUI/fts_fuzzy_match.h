@@ -58,7 +58,7 @@ namespace fts {
     namespace fuzzy_internal {
         static bool fuzzy_match_recursive(const char_type * pattern, const char_type * str, int & outScore, const char_type * const strBegin,          
             pos_type const * srcMatches,  pos_type * newMatches, int nextMatch, 
-            int recursionCount, const int recursionLimit);
+            int recursionCount, const int recursionLimit, int & recursionBudget);
         static void copy_matches(pos_type * dst, pos_type const* src);
     }
 
@@ -72,7 +72,12 @@ namespace fts {
     [[maybe_unused]] static bool fuzzy_match(char_type const * pattern, char_type const * str, int & outScore, pos_type * matches) {
         int recursionCount = 0;
         static constexpr int recursionLimit = 10;
-        return fuzzy_internal::fuzzy_match_recursive(pattern, str, outScore, str, nullptr, matches, 0, recursionCount, recursionLimit);
+        // ORCA: recursionCount is passed by value, so recursionLimit only caps the depth. Every match
+        // still branches, which grows exponentially on repetitive text ("aaaa...", "aaab"). The budget
+        // caps the branches tried in total; the greedy first pass always completes, so a string that
+        // matches is never rejected, only scored from fewer alternatives.
+        int recursionBudget = 2000;
+        return fuzzy_internal::fuzzy_match_recursive(pattern, str, outScore, str, nullptr, matches, 0, recursionCount, recursionLimit, recursionBudget);
     }
 
     // Private implementation
@@ -95,7 +100,9 @@ namespace fts {
         // Was given by reference &recursionCount, see discussion in https://github.com/forrestthewoods/lib_fts/issues/21
 //        int & 					recursionCount, 
         int				        recursionCount, 
-        const int				recursionLimit)
+        const int				recursionLimit,
+        // Recursive calls left in total, shared by all levels.
+        int &					recursionBudget)
     {
         // Count recursions
         if (++ recursionCount >= recursionLimit)
@@ -144,7 +151,12 @@ namespace fts {
                 // Recursive call that "skips" this match
                 pos_type recursiveMatches[max_matches + 1]; // with the room for the stopper
                 int recursiveScore;
-                if (fuzzy_match_recursive(pattern, str + 1, recursiveScore, strBegin, matches, recursiveMatches, nextMatch, recursionCount, recursionLimit)) {
+                bool skipMatched = false;
+                if (recursionBudget > 0) {
+                    -- recursionBudget;
+                    skipMatched = fuzzy_match_recursive(pattern, str + 1, recursiveScore, strBegin, matches, recursiveMatches, nextMatch, recursionCount, recursionLimit, recursionBudget);
+                }
+                if (skipMatched) {
                     
                     // Pick best recursive score
                     if (!recursiveMatch || recursiveScore > bestRecursiveScore) {
