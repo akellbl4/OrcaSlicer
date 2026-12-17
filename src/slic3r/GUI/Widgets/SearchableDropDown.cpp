@@ -52,6 +52,7 @@ SearchableDropDown::SearchableDropDown(wxWindow *parent, std::vector<DropDown::I
     check_bitmap = ScalableBitmap(this, "checked", 16);
 
     search = new TextInput(this, wxEmptyString, wxEmptyString, "search");
+    search->SetIconSpacing(FromDIP(6));
     search->GetTextCtrl()->SetHint(_L("Search"));
 
     list = new wxWindow(this, wxID_ANY);
@@ -152,6 +153,7 @@ bool SearchableDropDown::HasDismissLongTime() const
 void SearchableDropDown::Rescale()
 {
     check_bitmap.msw_rescale();
+    search->SetIconSpacing(FromDIP(6));
     search->Rescale();
 }
 
