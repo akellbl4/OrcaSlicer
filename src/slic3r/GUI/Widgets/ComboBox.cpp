@@ -1,5 +1,6 @@
 #include "ComboBox.hpp"
 #include "Label.hpp"
+#include "SearchableDropDown.hpp"
 
 #include "slic3r/GUI/Widgets/TextInput.hpp"
 #include <utility>
@@ -22,6 +23,7 @@ EVT_LEFT_DOWN(ComboBox::mouseDown)
 EVT_LEFT_DCLICK(ComboBox::mouseDown)
 //EVT_MOUSEWHEEL(ComboBox::mouseWheelMoved)
 EVT_KEY_DOWN(ComboBox::keyDown)
+EVT_CHAR(ComboBox::keyChar)
 
 // catch paint events
 END_EVENT_TABLE()
@@ -135,6 +137,39 @@ void ComboBox::Rescale()
 {
     TextInput::Rescale();
     drop.Rescale();
+    if (search_drop)
+        search_drop->Rescale();
+}
+
+void ComboBox::SetSearchable(bool searchable)
+{
+    if (searchable == (search_drop != nullptr))
+        return;
+    if (!searchable) {
+        search_drop->Destroy();
+        search_drop = nullptr;
+        return;
+    }
+    search_drop = new SearchableDropDown(this, items);
+    search_drop->Bind(wxEVT_COMBOBOX, [this](wxCommandEvent &e) { SelectAndNotify(e.GetInt()); });
+    search_drop->Bind(EVT_DROPDOWN_ITEM_ACTION, [this](wxCommandEvent &e) {
+        e.SetEventObject(this);
+        e.SetId(GetId());
+        GetEventHandler()->ProcessEvent(e);
+    });
+    search_drop->Bind(EVT_DISMISS, [this](wxCommandEvent &) {
+        drop_down = false;
+        wxCommandEvent e(wxEVT_COMBOBOX_CLOSEUP);
+        GetEventHandler()->ProcessEvent(e);
+    });
+}
+
+void ComboBox::showSearchDropDown(wxString const &query)
+{
+    drop_down = true;
+    search_drop->Open(GetSelection(), query);
+    wxCommandEvent e(wxEVT_COMBOBOX_DROPDOWN);
+    GetEventHandler()->ProcessEvent(e);
 }
 
 wxString ComboBox::GetValue() const
@@ -306,6 +341,8 @@ void ComboBox::CloseDropdown()
 {
     if (drop.IsShown())
         drop.DismissAndNotify();
+    if (search_drop && search_drop->IsShown())
+        search_drop->DismissAndNotify();
 }
 
 unsigned int ComboBox::GetCount() const { return items.size(); }
@@ -396,6 +433,11 @@ void ComboBox::mouseDown(wxMouseEvent &event)
     if (!IsEnabled()) { return; } /*on mac, the event may triggered even disabled*/
 
     SetFocus();
+    if (search_drop) {
+        if (!search_drop->CloseOnToggle() && !items.empty() && search_drop->HasDismissLongTime())
+            showSearchDropDown();
+        return;
+    }
     if (drop_down) {
         drop.Hide();
     } else if (!items.empty() && drop.HasDismissLongTime()) { // DropDown paints nothing for an empty list
@@ -424,7 +466,10 @@ void ComboBox::keyDown(wxKeyEvent& event)
     switch (event.GetKeyCode()) {
         case WXK_RETURN:
         case WXK_SPACE:
-            if (drop_down) {
+            if (search_drop) {
+                if (!items.empty() && search_drop->HasDismissLongTime())
+                    showSearchDropDown();
+            } else if (drop_down) {
                 drop.DismissAndNotify();
             } else if (!items.empty() && drop.HasDismissLongTime()) {
                 drop.autoPosition();
@@ -458,10 +503,24 @@ void ComboBox::keyDown(wxKeyEvent& event)
     }
 }
 
+void ComboBox::keyChar(wxKeyEvent &event)
+{
+    // Typeahead: a printable key on the closed combo box opens the search with that text.
+    wxChar ch = event.GetUnicodeKey();
+    if (search_drop && !items.empty() && search_drop->HasDismissLongTime() && ch != WXK_NONE && ch > WXK_SPACE &&
+        ch != WXK_DELETE && !event.HasModifiers()) {
+        showSearchDropDown(wxString(ch));
+        return;
+    }
+    event.Skip();
+}
+
 void ComboBox::onMove(wxMoveEvent &event)
 {
     event.Skip();
     drop.Hide();
+    if (search_drop && search_drop->IsShown())
+        search_drop->DismissAndNotify();
 }
 
 void ComboBox::OnEdit()
