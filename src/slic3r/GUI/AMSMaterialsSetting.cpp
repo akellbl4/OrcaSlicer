@@ -312,6 +312,11 @@ void AMSMaterialsSetting::create()
             regroup_favorites();
         e.Skip();
     });
+    // ORCA: so does a typed letter, which opens the search with it
+    m_comboBox_filament->Bind(wxEVT_CHAR, [regroup_favorites](wxKeyEvent& e) {
+        regroup_favorites();
+        e.Skip();
+    });
 
     m_comboBox_cali_result->Connect(wxEVT_COMMAND_COMBOBOX_SELECTED, wxCommandEventHandler(AMSMaterialsSetting::on_select_cali_result), NULL, this);
 }
@@ -333,6 +338,7 @@ void AMSMaterialsSetting::create_panel_normal(wxWindow* parent)
     m_sizer_filament->Add(0, 0, 0, wxEXPAND, 0);
 
     m_comboBox_filament = new ::ComboBox(parent, wxID_ANY, wxEmptyString, wxDefaultPosition, AMS_MATERIALS_SETTING_COMBOX_WIDTH, 0, nullptr, wxCB_READONLY);
+    m_comboBox_filament->SetSearchable(true); // ORCA: type to find a filament
     m_star_filled = ScalableBitmap(this, "score_star_light", 16);
     m_star_empty  = ScalableBitmap(this, "score_star_outline", 16);
 
