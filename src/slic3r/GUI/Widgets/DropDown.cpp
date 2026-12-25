@@ -407,7 +407,13 @@ void DropDown::Popup(wxWindow *focus)
         offset     = wxPoint(0, top_inset);
         hover_item = -1;
         filterSearch();
+#ifdef __WXOSX__
+        // wx closes the popup when the window passed to Popup() gets a character, so typing into the
+        // field would close it. The field takes the focus below instead.
+        focus = nullptr;
+#else
         focus = search_input->GetTextCtrl();
+#endif
     }
 #ifdef __WXGTK__
     if (!mainDropDown && m_widget) {
@@ -429,8 +435,15 @@ void DropDown::Popup(wxWindow *focus)
     }
 #endif
     PopupWindow::Popup(focus);
-    if (search_enabled)
+    if (search_enabled) {
+#ifdef __WXOSX__
+        // A popup is shown without becoming the key window, so the keys would still go to the window
+        // under it. Other popups must not be raised, but this one has a field to type in. The window
+        // under it gets the keys back when it closes.
+        Raise();
+#endif
         search_input->GetTextCtrl()->SetFocus();
+    }
 }
 
 void DropDown::paintEvent(wxPaintEvent& evt)
