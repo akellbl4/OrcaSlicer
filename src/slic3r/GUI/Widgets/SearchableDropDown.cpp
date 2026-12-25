@@ -63,6 +63,7 @@ SearchableDropDown::SearchableDropDown(wxWindow *parent, std::vector<DropDown::I
     // lets clicks through to the search field and the list.
     auto sizer = new wxBoxSizer(wxVERTICAL);
     sizer->Add(search, 0, wxEXPAND | wxALL, FromDIP(6));
+    // 1 physical pixel, not FromDIP: it keeps the list off the 1 px border OnPaint draws.
     sizer->Add(list, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 1);
     SetSizer(sizer);
 
@@ -462,7 +463,7 @@ void SearchableDropDown::OnListPaint(wxPaintEvent &evt)
         // Same look as DropDown: the current value is filled, the active row is outlined.
         if (checked || r == active) {
             wxRect rect(0, y, row_width, row_height);
-            rect.Deflate(4, 1);
+            rect.Deflate(FromDIP(4), FromDIP(1));
             dc.SetBrush(wxBrush(checked ? themed(0xBFE1DE) : themed(0xFFFFFF)));
             dc.SetPen(wxPen(r == active ? themed(0x009688) : themed(0xBFE1DE)));
             dc.DrawRectangle(rect);
