@@ -76,6 +76,8 @@ static wxEvtHandler * HitTest(wxWindow * parent, wxMouseEvent &evt)
     auto pt = evt.GetPosition();
     const wxWindowList &children = parent->GetChildren();
     for (auto w : children) {
+        if (!w->IsShown())
+            continue; // a hidden child keeps its old rectangle, which visible content may use now
         wxRect rc { w->GetPosition(), w->GetSize() };
         if (rc.Contains(pt)) {
             evt.SetPosition(pt - rc.GetTopLeft());
