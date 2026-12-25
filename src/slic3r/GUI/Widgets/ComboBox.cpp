@@ -358,14 +358,14 @@ void ComboBox::SetItemBitmap(unsigned int n, wxBitmap const &bitmap)
 {
     if (n >= items.size()) return;
     items[n].icon = bitmap.IsOk() ? bitmap : wxNullBitmap;
-    drop.Invalidate();
+    drop.InvalidateBitmaps();
 }
 
 void ComboBox::SetItemActionBitmap(unsigned int n, wxBitmap const &bitmap)
 {
     if (n >= items.size()) return;
     items[n].action_icon = bitmap.IsOk() ? bitmap : wxNullBitmap;
-    drop.Invalidate();
+    drop.InvalidateBitmaps();
 }
 
 int ComboBox::DoInsertItems(const wxArrayStringsAdapter &items,
