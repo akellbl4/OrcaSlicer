@@ -124,7 +124,8 @@ void DropDown::EnableSearch()
         return;
     search_enabled = true;
     need_sync      = true;
-    search_input   = new TextInput(this, wxEmptyString);
+    search_input   = new TextInput(this, wxEmptyString, wxEmptyString, "search");
+    search_input->SetIconSpacing(FromDIP(6));
     search_input->GetTextCtrl()->SetHint(_L("Type to filter..."));
     search_list  = new SearchableDropDownList(*this);
     search_empty = new Label(this, _L("No matching items..."));
@@ -414,6 +415,10 @@ void DropDown::SetAlignIcon(bool align) { align_icon = align; }
 void DropDown::Rescale()
 {
     need_sync = true;
+    if (search_enabled) {
+        search_input->SetIconSpacing(FromDIP(6));
+        search_input->Rescale();
+    }
 }
 
 bool DropDown::HasDismissLongTime()
