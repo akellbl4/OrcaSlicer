@@ -638,7 +638,9 @@ only the selected label button is focusable, so Tab enters the group once.
 `::TextInput` (`Widgets/TextInput.cpp`, `TextInput::Create`) is a `wxNavigationEnabled<StaticBox>` frame around a
 real `wxTextCtrl` (on MSW the `TextCtrl` subclass in `Widgets/TextCtrl.h`, which overrides `DoMSWControlColor`).
 - `text` is the initial value; `label` is a **painted side label** (`Body_12`), `icon` a 16 px SVG name
-  (`SetIcon`, `SetIcon_1` for a second icon, `SetStaticTips` for a grey hint line under the label).
+  (`SetIcon`, `SetIcon_1` for a second icon, `SetStaticTips` for a grey hint line under the label). The text
+  field starts right after the first icon; `SetIconSpacing(px)` adds a gap there (physical pixels: pass
+  `FromDIP(n)` and set it again on DPI change).
 - `style` goes to the inner control with `wxTE_PROCESS_ENTER | wxBORDER_NONE` added and alignment bits stripped;
   the wrapper keeps the alignment bits and uses them to place label and icons, so typed text is left-aligned unless
   you set `wxTE_RIGHT`/`wxTE_CENTRE` on `GetTextCtrl()` afterwards (alignment can change after creation on MSW, GTK

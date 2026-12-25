@@ -17,6 +17,7 @@ class TextInput : public wxNavigationEnabled<StaticBox>
     wxSize labelSize;
     ScalableBitmap icon;
     ScalableBitmap icon_1;
+    int            icon_spacing = 0;
     StateColor     label_color;
     StateColor     text_color;
     wxTextCtrl * text_ctrl;
@@ -60,6 +61,9 @@ public:
 
     void SetIcon_1(const wxString &icon);
     void SetIcon_1(const wxBitmap &icon);
+
+    // ORCA: space between the icon and the text, in pixels
+    void SetIconSpacing(int gap);
 
     void SetLabelColor(StateColor const &color);
 
