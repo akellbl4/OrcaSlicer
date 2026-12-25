@@ -122,8 +122,8 @@ void DropDown::EnableSearch()
         filterSearch();
         event.Skip();
     });
-    text->Bind(wxEVT_KEY_DOWN, &DropDown::searchKeyDown, this);
-    search_list->Bind(wxEVT_KEY_DOWN, &DropDown::searchKeyDown, this);
+    // Char hook, not key down: a dialog closes on Escape, and macOS moves the focus on Tab, before key down is sent.
+    Bind(wxEVT_CHAR_HOOK, &DropDown::searchKeyDown, this);
     // wxEVT_LISTBOX only fires when the selection changes, and filterSearch() preselects
     // the first match, so clicking that row would do nothing. Accept on mouse release instead.
     search_list->Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& event) {
@@ -199,26 +199,36 @@ void DropDown::acceptSearch()
 
 void DropDown::searchKeyDown(wxKeyEvent& event)
 {
-    const int key = event.GetKeyCode();
-    if (!flat_mode && (key == WXK_UP || key == WXK_DOWN || key == WXK_RETURN || key == WXK_NUMPAD_ENTER)) {
+    const int key  = event.GetKeyCode();
+    const int page = std::max(1, search_list->GetClientSize().y / std::max(1, rowSize.y) - 1);
+    int       step = 0;
+    switch (key) {
+    case WXK_UP:
+    case WXK_NUMPAD_UP: step = -1; break;
+    case WXK_DOWN:
+    case WXK_NUMPAD_DOWN: step = 1; break;
+    case WXK_PAGEUP:
+    case WXK_NUMPAD_PAGEUP: step = -page; break;
+    case WXK_PAGEDOWN:
+    case WXK_NUMPAD_PAGEDOWN: step = page; break;
+    default: break;
+    }
+    if (!flat_mode && (step != 0 || key == WXK_RETURN || key == WXK_NUMPAD_ENTER)) {
         showFlat(true); // keyboard browsing uses the flat list; nothing is accepted yet
+        return;
+    }
+    if (step != 0) {
+        const int count = int(search_list->matches.size());
+        if (count > 0) {
+            // SetSelection() scrolls only as far as it has to, so the list doesn't move with every step.
+            search_list->SetSelection(std::clamp(search_list->GetSelection() + step, 0, count - 1));
+        }
         return;
     }
     switch (key) {
     case WXK_ESCAPE: DismissAndNotify(); return;
     case WXK_RETURN:
     case WXK_NUMPAD_ENTER: acceptSearch(); return;
-    case WXK_UP:
-    case WXK_DOWN: {
-        const int count = int(search_list->matches.size());
-        if (count > 0) {
-            const int step = key == WXK_UP ? -1 : 1;
-            const int row  = std::clamp(search_list->GetSelection() + step, 0, count - 1);
-            search_list->SetSelection(row);
-            search_list->ScrollToRow(row);
-        }
-        return;
-    }
     case WXK_TAB: {
         wxWeakRef<wxWindow> parent(GetParent());
         DismissAndNotify();
