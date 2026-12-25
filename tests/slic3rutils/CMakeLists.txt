@@ -23,6 +23,7 @@ add_executable(${_TEST_NAME}_tests
     test_field_number_text.cpp
     test_filament_color_picker.cpp
     test_ams_materials_setting.cpp
+    test_dropdown_search.cpp
     test_gcode_preview_colors.cpp
     # The stops and colours of libvgcode's colour ranges, and the Overhang view's colours.
     test_libvgcode_color_range.cpp

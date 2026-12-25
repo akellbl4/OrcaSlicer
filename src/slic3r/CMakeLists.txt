@@ -726,6 +726,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/Widgets/DialogButtons.hpp
     GUI/Widgets/DropDown.cpp
     GUI/Widgets/DropDown.hpp
+    GUI/Widgets/DropDownSearch.cpp
+    GUI/Widgets/DropDownSearch.hpp
     GUI/Widgets/ErrorMsgStaticText.cpp
     GUI/Widgets/ErrorMsgStaticText.hpp
     GUI/Widgets/FanControl.cpp

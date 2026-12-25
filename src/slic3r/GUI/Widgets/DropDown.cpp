@@ -1,11 +1,15 @@
 #include "DropDown.hpp"
+#include "DropDownSearch.hpp"
 #include "Label.hpp"
 #include "TextInput.hpp"
 
 #include <cassert>
 #include <algorithm>
 #include <boost/date_time/posix_time/posix_time_types.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
+#include <string>
 #include "slic3r/GUI/Widgets/PopupWindow.hpp"
 #include <vector>
 #include <utility>
@@ -25,11 +29,9 @@
 #include <wx/control.h>
 #include <wx/types.h>
 #include <wx/string.h>
-#include <wx/arrstr.h>
 #include <wx/textctrl.h>
 #include <wx/vlbox.h>
 #include <wx/sizer.h>
-#include <wx/tokenzr.h>
 #include <wx/weakref.h>
 
 #ifdef __WXGTK__
@@ -50,7 +52,7 @@ class SearchableDropDownList : public wxVListBox
 public:
     const DropDown&                    owner;
     const std::vector<DropDown::Item>& source;
-    std::vector<int>                   matches;
+    std::vector<DropDownMatch>         matches;
 
     explicit SearchableDropDownList(DropDown& drop)
         : wxVListBox(&drop, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE), owner(drop), source(drop.items)
@@ -61,7 +63,7 @@ public:
     // Horizontal extent [first, second) of the row's action icon; empty when the row has none.
     std::pair<int, int> actionColumn(size_t row) const
     {
-        const auto& icon  = source[matches[row]].action_icon;
+        const auto& icon  = source[matches[row].index].action_icon;
         const int   right = GetClientSize().x;
         if (!icon.IsOk())
             return {right, right};
@@ -70,14 +72,13 @@ public:
 
     void OnDrawItem(wxDC& dc, const wxRect& rect, size_t row) const override
     {
-        const auto& item = source[matches[row]];
+        const auto& item = source[matches[row].index];
         dc.SetFont(GetFont());
-        dc.SetTextForeground(GetForegroundColour());
         // Same left-to-right layout as DropDown::render().
         int x = rect.x + 5;
         if (owner.check_bitmap.bmp().IsOk()) {
             const wxSize check = owner.check_bitmap.GetBmpSize();
-            if (matches[row] == owner.selection)
+            if (owner.selection >= 0 && owner.selection < int(source.size()) && same_dropdown_item(item, source[owner.selection]))
                 dc.DrawBitmap(owner.check_bitmap.bmp(), x, rect.y + (rect.height - check.y) / 2, true);
             x += check.x + 5;
         }
@@ -87,17 +88,33 @@ public:
             x += owner.iconSize.x + 5;
         else if (item.icon.IsOk())
             x += item.icon.GetScaledWidth() + 5;
-        // The alias is searchable; show it only when it names something the text doesn't,
-        // such as the preset loaded in a numbered filament slot.
-        wxString label = item.text;
-        if (!item.alias.empty() && !item.alias.StartsWith(item.text))
-            label += wxString(L" — ") + item.alias;
         const auto column = actionColumn(row);
-        label             = wxControl::Ellipsize(label, dc, wxELLIPSIZE_END, std::max(1, column.first - x - FromDIP(8)));
-        dc.DrawText(label, x, rect.y + (rect.height - dc.GetCharHeight()) / 2);
+        drawLabel(dc, dropdown_search_label(item), matches[row].positions, x, rect.y + (rect.height - dc.GetCharHeight()) / 2,
+                  std::max(1, column.first - x - FromDIP(8)));
         if (item.action_icon.IsOk())
             dc.DrawBitmap(item.action_icon, column.second - item.action_icon.GetScaledWidth() - FromDIP(8),
                           rect.y + (rect.height - item.action_icon.GetScaledHeight()) / 2, true);
+    }
+
+private:
+    // Draws the label, cut to the width, with the letters at the given positions in Orca green.
+    void drawLabel(wxDC& dc, const wxString& label, const std::vector<uint16_t>& positions, int x, int y, int width) const
+    {
+        const std::wstring full = label.ToStdWstring();
+        const std::wstring text = wxControl::Ellipsize(label, dc, wxELLIPSIZE_END, width).ToStdWstring();
+        const size_t       kept = std::mismatch(text.begin(), text.end(), full.begin(), full.end()).first - text.begin();
+        const auto marked = [&](size_t i) { return i < kept && std::binary_search(positions.begin(), positions.end(), uint16_t(i)); };
+        for (size_t start = 0; start < text.size();) {
+            const bool on  = marked(start);
+            size_t     end = start + 1;
+            while (end < text.size() && marked(end) == on)
+                ++end;
+            // Measured from the start of the label, so the rounding of each part doesn't add up.
+            const int left = dc.GetTextExtent(wxString(text.substr(0, start))).x;
+            dc.SetTextForeground(on ? StateColor::darkModeColorFor(wxColour(0x00, 0x96, 0x88)) : GetForegroundColour());
+            dc.DrawText(wxString(text.substr(start, end - start)), x + left, y);
+            start = end;
+        }
     }
 };
 
@@ -131,7 +148,7 @@ void DropDown::EnableSearch()
         const int row = search_list->VirtualHitTest(event.GetPosition().y);
         if (row < 0 || row >= int(search_list->matches.size()))
             return;
-        const int  index  = search_list->matches[row];
+        const int  index  = search_list->matches[row].index;
         const auto column = search_list->actionColumn(row);
         // Both handlers may rebuild the item list, so run them after this mouse event.
         if (event.GetX() >= column.first && event.GetX() < column.second) {
@@ -149,26 +166,24 @@ void DropDown::EnableSearch()
 
 void DropDown::filterSearch()
 {
-    search_list->matches.clear();
-    const wxArrayString terms = wxStringTokenize(search_input->GetTextCtrl()->GetValue().Lower(), " \t", wxTOKEN_STRTOK);
-    for (size_t i = 0; i < items.size(); ++i) {
-        const auto& item = items[i];
-        if (item.style & (DD_ITEM_STYLE_DISABLED | DD_ITEM_STYLE_SPLIT_ITEM))
-            continue;
-        const wxString haystack = (item.text + " " + item.alias + " " + item.group_label).Lower();
-        const bool     match    = std::all_of(terms.begin(), terms.end(), [&haystack](const wxString& term) { return haystack.Contains(term); });
-        if (match)
-            search_list->matches.push_back(int(i));
-    }
-    search_list->SetItemCount(search_list->matches.size());
-    int row = search_list->matches.empty() ? wxNOT_FOUND : 0;
-    if (terms.empty()) {
-        const auto current = std::find(search_list->matches.begin(), search_list->matches.end(), selection);
-        if (current != search_list->matches.end())
-            row = int(current - search_list->matches.begin());
+    auto&          matches   = search_list->matches;
+    const wxString query     = search_input->GetTextCtrl()->GetValue().Strip(wxString::both);
+    const bool     searching = !query.empty();
+    matches                  = match_dropdown_items(items, query);
+    search_list->SetItemCount(matches.size());
+    int row = matches.empty() ? wxNOT_FOUND : 0;
+    if (!searching && selection >= 0 && selection < int(items.size())) {
+        const auto current = std::find_if(matches.begin(), matches.end(), [this](const DropDownMatch& match) {
+            return same_dropdown_item(items[match.index], items[selection]);
+        });
+        if (current != matches.end())
+            row = int(current - matches.begin());
     }
     search_list->SetSelection(row);
-    showFlat(!terms.empty());
+    if (row == 0)
+        search_list->ScrollToRow(0); // SetSelection() does nothing when the row was selected already
+    search_list->Refresh();
+    showFlat(searching);
 }
 
 // Stock grouped rows while the query is empty; the flat result list otherwise.
@@ -189,7 +204,7 @@ void DropDown::acceptSearch()
     if (!IsShown() || row < 0 || row >= int(search_list->matches.size()))
         return;
     // Build the event before dismissing: a dismiss or selection handler may rebuild the item list.
-    const int      index = search_list->matches[row];
+    const int      index = search_list->matches[row].index;
     wxCommandEvent event(wxEVT_COMBOBOX, GetId());
     event.SetEventObject(this);
     event.SetInt(index);
