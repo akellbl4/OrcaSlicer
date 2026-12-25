@@ -41,7 +41,7 @@ public:
              long            style     = 0);
 
     DropDown & GetDropDown() { return drop; }
-    void EnableTypeToFilter() { drop.EnableSearch(); }
+    void EnableTypeToFilter();
 
     // When true, item icon is shown as icon_1 (secondary), preserving drop_down arrow.
     // Note: item bitmaps are set via raw wxBitmap (not ScalableBitmap), so they won't
@@ -130,6 +130,7 @@ private:
     void mouseDown(wxMouseEvent &event);
     void mouseWheelMoved(wxMouseEvent &event);
     void keyDown(wxKeyEvent &event);
+    void typeToFilter(wxKeyEvent &event);
     void onMove(wxMoveEvent &event);
 
     DECLARE_EVENT_TABLE()

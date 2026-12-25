@@ -165,6 +165,15 @@ void DropDown::EnableSearch()
     });
 }
 
+void DropDown::SetSearchText(const wxString& text)
+{
+    if (!search_enabled || !IsShown())
+        return;
+    search_input->GetTextCtrl()->ChangeValue(text);
+    search_input->GetTextCtrl()->SetInsertionPointEnd();
+    filterSearch();
+}
+
 void DropDown::filterSearch()
 {
     auto&          matches   = search_list->matches;

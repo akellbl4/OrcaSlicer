@@ -458,6 +458,25 @@ void ComboBox::keyDown(wxKeyEvent& event)
     }
 }
 
+void ComboBox::EnableTypeToFilter()
+{
+    drop.EnableSearch();
+    Bind(wxEVT_CHAR, &ComboBox::typeToFilter, this);
+}
+
+// Typing on the closed combo box opens the list and starts the search with that letter.
+void ComboBox::typeToFilter(wxKeyEvent &event)
+{
+    const wxChar ch = event.GetUnicodeKey();
+    if (drop_down || !drop.HasDismissLongTime() || items.empty() || !IsEnabled() || ch <= WXK_SPACE || ch == WXK_DELETE ||
+        event.HasModifiers()) {
+        event.Skip();
+        return;
+    }
+    ForceDropdownOpen();
+    drop.SetSearchText(wxString(ch));
+}
+
 void ComboBox::onMove(wxMoveEvent &event)
 {
     event.Skip();

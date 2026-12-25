@@ -312,6 +312,8 @@ void AMSMaterialsSetting::create()
             regroup_favorites();
         e.Skip();
     });
+    // A typed letter opens the list too, to search in it.
+    m_comboBox_filament->Bind(wxEVT_CHAR, [regroup_favorites](wxKeyEvent& e) { regroup_favorites(); e.Skip(); });
 
     m_comboBox_cali_result->Connect(wxEVT_COMMAND_COMBOBOX_SELECTED, wxCommandEventHandler(AMSMaterialsSetting::on_select_cali_result), NULL, this);
 }

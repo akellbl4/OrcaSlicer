@@ -112,6 +112,7 @@ public:
     // Only icons changed: measure again, but leave the search results and their scrolling alone.
     void InvalidateBitmaps();
     void EnableSearch();
+    void SetSearchText(const wxString &text); // while the list is open; Popup() starts without a text
 
     int GetSelection() const { return selection; }
 
