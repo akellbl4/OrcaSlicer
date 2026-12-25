@@ -109,6 +109,8 @@ public:
 
 public:
     void Invalidate(bool clear = false);
+    // Only icons changed: measure again, but leave the search results and their scrolling alone.
+    void InvalidateBitmaps();
     void EnableSearch();
 
     int GetSelection() const { return selection; }

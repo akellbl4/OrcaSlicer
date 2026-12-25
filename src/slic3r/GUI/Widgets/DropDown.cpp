@@ -137,6 +137,9 @@ void DropDown::EnableSearch()
         if (event.GetX() >= column.first && event.GetX() < column.second) {
             // Notify with the source index, without accepting or dismissing.
             CallAfter([this, index] { sendDropDownActionEvent(index); });
+            // The click moved the focus to the list; give it back, so typing goes on.
+            search_input->GetTextCtrl()->SetFocus();
+            search_input->GetTextCtrl()->SetInsertionPointEnd();
             return;
         }
         search_list->SetSelection(row);
@@ -312,6 +315,13 @@ void DropDown::Invalidate(bool clear)
     need_sync = true;
     if (search_enabled && IsShown())
         filterSearch();
+}
+
+void DropDown::InvalidateBitmaps()
+{
+    need_sync = true;
+    if (flat_mode && IsShown())
+        search_list->Refresh();
 }
 
 void DropDown::SetSelection(int n)
