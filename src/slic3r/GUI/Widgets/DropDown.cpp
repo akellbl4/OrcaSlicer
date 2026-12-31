@@ -300,6 +300,9 @@ void DropDown::Invalidate(bool clear)
     }
     assert(selection < (int) items.size());
     need_sync = true;
+    // ORCA: the sub-list shares these items, so reset its selection with them
+    if (subDropDown)
+        subDropDown->Invalidate(clear);
     if (search_enabled && IsShown())
         filterSearch();
 }
@@ -788,7 +791,10 @@ int DropDown::selectedItem()
 
 void DropDown::messureSize()
 {
-    if (!need_sync) return;
+    const int parent_width = GetParent() ? GetParent()->GetSize().x : -1;
+    // ORCA The parent can be resized without the items changing, e.g. with the sidebar.
+    if (!need_sync && parent_width == measured_parent_width) return;
+    measured_parent_width = parent_width;
     textSize = wxSize();
     iconSize = wxSize();
     actionIconWidth = 0;
@@ -862,7 +868,8 @@ void DropDown::messureSize()
         }
     }
     szContent.y *= std::min((size_t) 15, std::max(count, (size_t) 1));
-    szContent.y += items.size() > 15 ? rowSize.y / 2 : 0;
+    // ORCA: half row hints at more rows; count visible rows, as a group folds its items into one
+    szContent.y += count > 15 ? rowSize.y / 2 : 0;
     // Search keeps the stock width; the field heads a flat list of up to 15 rows.
     if (search_enabled) {
         top_inset   = search_input->GetBestSize().y + FromDIP(12);
